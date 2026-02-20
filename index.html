@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ScreenCast — Share Your Screen</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080b10;
+      --surface: #0e131c;
+      --border: #1e2a3a;
+      --accent: #00e5ff;
+      --accent2: #ff3d6b;
+      --text: #e8edf5;
+      --muted: #5a6a82;
+      --green: #00ff88;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 40px 20px 60px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glow orbs */
+    body::after {
+      content: '';
+      position: fixed;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(0,229,255,0.07) 0%, transparent 70%);
+      top: -150px;
+      left: -150px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glow-orb-2 {
+      position: fixed;
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(255,61,107,0.06) 0%, transparent 70%);
+      bottom: -100px;
+      right: -100px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 48px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .logo-icon::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      background: var(--accent);
+      border-radius: 3px;
+      opacity: 0.3;
+    }
+
+    .logo-icon svg { position: relative; z-index: 1; }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .status-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s ease;
+    }
+
+    .status-badge.live {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+
+    .status-badge.live .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    main {
+      width: 100%;
+      max-width: 900px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-text {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .hero-text h1 {
+      font-size: clamp(36px, 6vw, 60px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin-bottom: 14px;
+    }
+
+    .hero-text h1 .highlight {
+      color: var(--accent);
+      position: relative;
+    }
+
+    .hero-text p {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    /* Video Container */
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      aspect-ratio: 16/9;
+      margin-bottom: 24px;
+      transition: border-color 0.3s ease;
+    }
+
+    .video-wrapper.sharing {
+      border-color: var(--accent);
+      box-shadow: 0 0 30px rgba(0,229,255,0.1), 0 0 60px rgba(0,229,255,0.05);
+    }
+
+    .video-wrapper::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.15) 2px,
+        rgba(0,0,0,0.15) 4px
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .idle-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: var(--surface);
+      z-index: 1;
+      transition: opacity 0.4s ease;
+    }
+
+    .idle-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .idle-icon {
+      width: 64px;
+      height: 64px;
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .idle-screen p {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Corner tag */
+    .corner-tag {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+      background: rgba(0,229,255,0.08);
+      border: 1px solid rgba(0,229,255,0.2);
+      padding: 4px 10px;
+      border-radius: 4px;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .video-wrapper.sharing .corner-tag { opacity: 1; }
+
+    /* Time counter */
+    .time-counter {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(8,11,16,0.7);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 4px;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 0.3s;
+      backdrop-filter: blur(8px);
+    }
+
+    .video-wrapper.sharing .time-counter { opacity: 1; }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 14px 28px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      letter-spacing: 0.3px;
+    }
+
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: white;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover::after { opacity: 0.06; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+      box-shadow: 0 0 20px rgba(0,229,255,0.3);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 0 30px rgba(0,229,255,0.5);
+    }
+
+    .btn-danger {
+      background: var(--accent2);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(255,61,107,0.3);
+    }
+
+    .btn-danger:hover {
+      box-shadow: 0 0 30px rgba(255,61,107,0.5);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    /* Info row */
+    .info-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .info-card-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: rgba(0,229,255,0.08);
+      border: 1px solid rgba(0,229,255,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .info-card-text p {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .info-card-text span {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      transition: color 0.3s;
+    }
+
+    .info-card-text span.active { color: var(--green); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      z-index: 100;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+      backdrop-filter: blur(12px);
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.error { border-color: var(--accent2); color: var(--accent2); }
+    .toast.success { border-color: var(--green); color: var(--green); }
+
+    /* GitHub badge */
+    .github-bar {
+      margin-top: 40px;
+      text-align: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .github-bar a {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(0,229,255,0.3);
+      padding-bottom: 1px;
+    }
+
+    .github-bar a:hover { color: white; border-color: white; }
+
+    @media (max-width: 600px) {
+      .info-row { grid-template-columns: 1fr; }
+      header { flex-direction: column; gap: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="glow-orb-2"></div>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="2" y="4" width="14" height="10" rx="2" stroke="#00e5ff" stroke-width="1.5"/>
+          <path d="M6 14v2M12 14v2M4 16h10" stroke="#00e5ff" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="logo-text">Screen<span>Cast</span></div>
+    </div>
+    <div class="status-badge" id="statusBadge">
+      <div class="status-dot"></div>
+      <span id="statusText">IDLE</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero-text">
+      <h1>Share your <span class="highlight">screen</span><br/>instantly.</h1>
+      <p>// powered by WebRTC Screen Capture API</p>
+    </div>
+
+    <div class="video-wrapper" id="videoWrapper">
+      <div class="corner-tag">● BROADCASTING</div>
+      <div class="time-counter" id="timeCounter">00:00:00</div>
+      <div class="idle-screen" id="idleScreen">
+        <div class="idle-icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect x="3" y="6" width="22" height="16" rx="3" stroke="#5a6a82" stroke-width="1.5"/>
+            <path d="M10 22v2M18 22v2M7 24h14" stroke="#5a6a82" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="14" cy="14" r="4" stroke="#5a6a82" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <p>No screen selected<br/>Click "Start Sharing" to begin</p>
+      </div>
+      <video id="screenVideo" autoplay playsinline muted></video>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startBtn" onclick="startSharing()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <circle cx="8" cy="8" r="3.5"/>
+          <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.22 3.22l1.41 1.41M11.37 11.37l1.41 1.41M11.37 3.22l-1.41 1.41M4.63 11.37l-1.41 1.41" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        Start Sharing
+      </button>
+      <button class="btn btn-danger" id="stopBtn" onclick="stopSharing()" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <rect x="4" y="4" width="8" height="8" rx="1"/>
+        </svg>
+        Stop
+      </button>
+      <button class="btn btn-secondary" id="screenshotBtn" onclick="takeScreenshot()" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="4" width="12" height="9" rx="1.5"/>
+          <circle cx="8" cy="8.5" r="2.5"/>
+          <path d="M5.5 4V3.5a1 1 0 011-1h3a1 1 0 011 1V4" stroke-linecap="round"/>
+        </svg>
+        Screenshot
+      </button>
+    </div>
+
+    <div class="info-row">
+      <div class="info-card">
+        <div class="info-card-icon">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <circle cx="9" cy="9" r="6" stroke="#00e5ff" stroke-width="1.5"/>
+            <path d="M9 6v3l2 2" stroke="#00e5ff" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="info-card-text">
+          <p>Duration</p>
+          <span id="durationDisplay">—</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-icon">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <rect x="2" y="5" width="14" height="8" rx="2" stroke="#00e5ff" stroke-width="1.5"/>
+            <path d="M6 9h6M9 7v4" stroke="#00e5ff" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="info-card-text">
+          <p>Resolution</p>
+          <span id="resolutionDisplay">—</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-icon">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M3 9c0-3.31 2.69-6 6-6s6 2.69 6 6" stroke="#00e5ff" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="9" cy="9" r="2" fill="#00e5ff" opacity="0.5"/>
+            <circle cx="9" cy="9" r="1" fill="#00e5ff"/>
+          </svg>
+        </div>
+        <div class="info-card-text">
+          <p>Status</p>
+          <span id="streamStatus">Offline</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="github-bar">
+      Built with the <a href="https://developer.mozilla.org/en-US/docs/Web/API/Screen_Capture_API" target="_blank">Screen Capture API</a>
+      &nbsp;·&nbsp;
+      Host on <a href="https://pages.github.com" target="_blank">GitHub Pages</a>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let stream = null;
+    let startTime = null;
+    let timerInterval = null;
+
+    const video = document.getElementById('screenVideo');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const screenshotBtn = document.getElementById('screenshotBtn');
+    const idleScreen = document.getElementById('idleScreen');
+    const videoWrapper = document.getElementById('videoWrapper');
+    const statusBadge = document.getElementById('statusBadge');
+    const statusText = document.getElementById('statusText');
+    const timeCounter = document.getElementById('timeCounter');
+    const durationDisplay = document.getElementById('durationDisplay');
+    const resolutionDisplay = document.getElementById('resolutionDisplay');
+    const streamStatus = document.getElementById('streamStatus');
+
+    function showToast(msg, type = '') {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = `toast ${type} show`;
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function formatTime(seconds) {
+      const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+      const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+      const s = (seconds % 60).toString().padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function updateTimer() {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const formatted = formatTime(elapsed);
+      timeCounter.textContent = formatted;
+      durationDisplay.textContent = formatted;
+    }
+
+    function updateResolution() {
+      if (video.videoWidth && video.videoHeight) {
+        resolutionDisplay.textContent = `${video.videoWidth}×${video.videoHeight}`;
+      }
+    }
+
+    async function startSharing() {
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'always' },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        video.style.display = 'block';
+
+        // Listen for stream end (user closes share)
+        stream.getVideoTracks()[0].addEventListener('ended', stopSharing);
+
+        // UI updates
+        idleScreen.classList.add('hidden');
+        videoWrapper.classList.add('sharing');
+        statusBadge.classList.add('live');
+        statusText.textContent = 'LIVE';
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        screenshotBtn.disabled = false;
+        streamStatus.textContent = 'Live';
+        streamStatus.classList.add('active');
+
+        // Timer
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+
+        // Resolution
+        video.addEventListener('loadedmetadata', updateResolution);
+
+        showToast('Screen sharing started', 'success');
+      } catch (err) {
+        if (err.name === 'NotAllowedError') {
+          showToast('Permission denied — screen share cancelled', 'error');
+        } else {
+          showToast(`Error: ${err.message}`, 'error');
+        }
+      }
+    }
+
+    function stopSharing() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+
+      video.srcObject = null;
+      idleScreen.classList.remove('hidden');
+      videoWrapper.classList.remove('sharing');
+      statusBadge.classList.remove('live');
+      statusText.textContent = 'IDLE';
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      screenshotBtn.disabled = true;
+      streamStatus.textContent = 'Offline';
+      streamStatus.classList.remove('active');
+
+      clearInterval(timerInterval);
+      timerInterval = null;
+      durationDisplay.textContent = '—';
+      resolutionDisplay.textContent = '—';
+
+      showToast('Screen sharing stopped');
+    }
+
+    function takeScreenshot() {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0);
+
+      const link = document.createElement('a');
+      link.download = `screenshot-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      showToast('Screenshot saved!', 'success');
+    }
+
+    // Check browser support
+    function checkSupport() {
+      const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      const hasAPI = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+
+      if (!isSecure) {
+        showBlocker(
+          '⚠️ HTTPS Required',
+          'Screen sharing only works on <strong>HTTPS</strong> or <strong>localhost</strong>.<br><br>' +
+          'Quick fix options:<br>' +
+          '① Host on <a href="https://pages.github.com" target="_blank">GitHub Pages</a> (free HTTPS)<br>' +
+          '② Run locally: <code>npx serve .</code> then open <a href="http://localhost:3000">localhost:3000</a><br>' +
+          '③ Use VS Code <a href="https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer" target="_blank">Live Server</a> extension'
+        );
+      } else if (!hasAPI) {
+        showBlocker(
+          '⚠️ Browser Not Supported',
+          'Your browser does not support the Screen Capture API.<br><br>' +
+          'Please use a modern browser:<br>' +
+          '① <strong>Google Chrome 72+</strong><br>' +
+          '② <strong>Microsoft Edge 79+</strong><br>' +
+          '③ <strong>Firefox 66+</strong><br>' +
+          '<em>Note: iOS/Safari has limited support.</em>'
+        );
+      }
+    }
+
+    function showBlocker(title, message) {
+      startBtn.disabled = true;
+      stopBtn.disabled = true;
+      screenshotBtn.disabled = true;
+
+      const blocker = document.createElement('div');
+      blocker.style.cssText = `
+        position:absolute; inset:0; z-index:10; display:flex; flex-direction:column;
+        align-items:center; justify-content:center; gap:16px; padding:30px; text-align:center;
+        background: rgba(8,11,16,0.97); border-radius:16px;
+      `;
+      blocker.innerHTML = `
+        <div style="font-size:14px; font-weight:800; color:#ff3d6b; font-family:'Syne',sans-serif; letter-spacing:-0.5px;">${title}</div>
+        <div style="font-family:'Space Mono',monospace; font-size:11px; color:#5a6a82; line-height:2; max-width:380px;">
+          ${message}
+        </div>
+      `;
+      blocker.querySelectorAll('a').forEach(a => {
+        a.style.cssText = 'color:#00e5ff; text-decoration:none; border-bottom:1px solid rgba(0,229,255,0.4);';
+      });
+      blocker.querySelectorAll('code').forEach(c => {
+        c.style.cssText = 'background:rgba(0,229,255,0.08); border:1px solid rgba(0,229,255,0.2); padding:2px 8px; border-radius:4px; color:#00e5ff;';
+      });
+      videoWrapper.style.position = 'relative';
+      videoWrapper.appendChild(blocker);
+    }
+
+    checkSupport();
+  </script>
+</body>
+</html>
